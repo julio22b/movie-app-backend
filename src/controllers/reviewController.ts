@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import Review, { IReview } from '../models/Review';
 import { Request, Response } from 'express';
 import { validationResult } from 'express-validator';
-import Movie from '../models/Movie';
+import Movie, { IMovie } from '../models/Movie';
 import User from '../models/User';
 import Comment, { IComment } from '../models/Comment';
 
@@ -122,16 +121,22 @@ const post_review = async (req: Request, res: Response): Promise<void> => {
     });
 
     const savedReview = await newReview.save();
-    await User.findOneAndUpdate(
+    const userBefore = await User.findOneAndUpdate(
         { _id: req.params.userID },
-        { $push: { reviews: savedReview }, $addToSet: { watched_movies: reviewedMovie._id } },
+        {
+            $push: { reviews: savedReview },
+            $addToSet: liked_movie
+                ? { watched_movies: reviewedMovie._id, liked_movies: reviewedMovie._id }
+                : { watched_movies: reviewedMovie._id },
+        },
     );
-    if (liked_movie) {
-        await User.findOneAndUpdate({ _id: req.params.userID }, { $addToSet: { liked_movies: reviewedMovie._id } });
-    }
+    const hasMovie = (movies?: Array<IMovie['_id']>) =>
+        !!movies?.some((id) => String(id) === String(reviewedMovie._id));
+    const newWatch = !hasMovie(userBefore?.watched_movies);
+    const newLike = !!liked_movie && !hasMovie(userBefore?.liked_movies);
     await Movie.findOneAndUpdate(
         { _id: req.params.movieID },
-        { $addToSet: { reviews: savedReview }, $inc: { likes: liked_movie ? 1 : 0 } },
+        { $addToSet: { reviews: savedReview }, $inc: { watches: newWatch ? 1 : 0, likes: newLike ? 1 : 0 } },
     );
     res.status(200).json({
         savedReview,

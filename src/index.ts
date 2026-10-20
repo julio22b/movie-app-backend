@@ -91,9 +91,11 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 
 // Start the server
 const port = Number(process.env.PORT || 3001);
-app.listen(port, () => {
-    logger.info(`Express server started on port: ${port}`);
-});
+if (process.env.NODE_ENV !== 'test') {
+    app.listen(port, () => {
+        logger.info(`Express server started on port: ${port}`);
+    });
+}
 
 // Export express instance
 export default app;

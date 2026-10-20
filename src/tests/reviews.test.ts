@@ -89,6 +89,35 @@ describe('reviews crud actions', () => {
         expect(userAfterReview?.reviews).toContainEqual(review?._id);
     });
 
+    test('should count a watch and a like once per user, however many reviews they post', async () => {
+        const user = await User.findOne({ username: 'julio' });
+        const { body: movie } = await api.post('/api/movies/create').send({
+            title: 'Dune',
+            year: '2021',
+            synopsis: 'Sand',
+            poster: 'url',
+        });
+        if (!user) throw new Error('User not found');
+
+        const reviews = [
+            { content: 'first watch', rating: 4, liked_movie: false },
+            { content: 'rewatch, now i love it', rating: 5, liked_movie: true },
+            { content: 'third time', rating: 5, liked_movie: true },
+        ];
+        for (const review of reviews) {
+            await api
+                .post(`${baseUrl}/${movie._id}/${user._id}/create`)
+                .set('Authorization', `Bearer ${token}`)
+                .send(review)
+                .expect(200);
+        }
+
+        const movieAfter = await Movie.findById(movie._id);
+        expect(movieAfter?.watches).toBe(1);
+        expect(movieAfter?.likes).toBe(1);
+        expect(movieAfter?.reviews).toHaveLength(3);
+    });
+
     test('should edit the content of a review', async () => {
         const review = await Review.findOne({ content: 'DENIS VILLENUEVE' });
         if (!review) throw new Error('Review not found');
